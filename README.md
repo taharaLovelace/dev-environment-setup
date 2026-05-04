@@ -6,6 +6,7 @@ This PowerShell script automates the installation of core development tools and 
 ## Tech Stack Included
 
 By default, the script installs the following technologies:
+* **WSL**
 * **Git** (`Git.Git`)
 * **Node.js** (`OpenJS.NodeJS`)
 * **Go** (`GoLang.Go`)
