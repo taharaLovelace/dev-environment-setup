@@ -20,9 +20,9 @@ if (-Not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     Exit
 }
 
-Write-Host "Starting environment setup..." -ForegroundColor Cyan
+Write-Host "Starting environment setup with redundancy checks..." -ForegroundColor Cyan
 
-# Function to check for pre-installed tools and install if missing
+# Function to check for pre-installed tools and install if missing via Winget
 function Install-Tool {
     param (
         [string]$Name,
@@ -32,7 +32,6 @@ function Install-Tool {
 
     Write-Host "`nChecking for $Name..." -NoNewline
     
-    # Redundancy Check: Does the command already exist in the system PATH?
     if (Get-Command $CommandName -ErrorAction SilentlyContinue) {
         Write-Host " [ALREADY INSTALLED]" -ForegroundColor Green
         Write-Host "    -> Found '$CommandName' on your system. Skipping download." -ForegroundColor DarkGray
@@ -45,7 +44,6 @@ function Install-Tool {
         
         # Verify if Winget threw an error
         if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 2316632065) { 
-            # 2316632065 is Winget's exit code for "already installed" just in case the PATH check missed it
             Write-Host "    [SUCCESS] $Name is ready to go." -ForegroundColor Green
         } else {
             Write-Host "    [ERROR] Winget encountered an issue installing $Name." -ForegroundColor Red
@@ -64,13 +62,42 @@ $techStack = @(
     [pscustomobject]@{ Name = "VS Code"; Id = "Microsoft.VisualStudioCode"; Cmd = "code" }
 )
 
-# Iterate through the list and process each tool
 foreach ($tech in $techStack) {
     Install-Tool -Name $tech.Name -WingetId $tech.Id -CommandName $tech.Cmd
 }
 
+# ==========================================
+# Windows Subsystem for Linux (WSL) Setup
+# ==========================================
+Write-Host "`nChecking Windows Subsystem for Linux (WSL)..." -NoNewline
+
+# Check if wsl is a recognized command
+if (Get-Command wsl -ErrorAction SilentlyContinue) {
+    # Check if Ubuntu specifically is in the list of installed distros
+    $wslList = wsl -l -q 2>$null
+    
+    if ($wslList -match "Ubuntu") {
+        Write-Host " [ALREADY INSTALLED]" -ForegroundColor Green
+        Write-Host "    -> WSL with Ubuntu is already set up on your system." -ForegroundColor DarkGray
+    } else {
+        Write-Host " [NOT FOUND]" -ForegroundColor Yellow
+        Write-Host "    -> Installing WSL and Ubuntu... (A separate window may open)" -ForegroundColor Cyan
+        
+        # Trigger native WSL installation
+        wsl --install -d Ubuntu
+        
+        Write-Host "    [SUCCESS] WSL installation triggered." -ForegroundColor Green
+    }
+} else {
+    Write-Host " [NOT FOUND]" -ForegroundColor Yellow
+    Write-Host "    -> Installing WSL core features and Ubuntu... (A separate window may open)" -ForegroundColor Cyan
+    wsl --install -d Ubuntu
+    Write-Host "    [SUCCESS] WSL installation triggered." -ForegroundColor Green
+}
+
+# Finish
 Write-Host "`n=================================================" -ForegroundColor Cyan
 Write-Host "Setup script finished!" -ForegroundColor Green
-Write-Host "IMPORTANT: You must restart your terminal for the new environment variables to take effect." -ForegroundColor Yellow
-Write-Host "Docker Desktop usually requires a full system reboot to finish setting up its backend." -ForegroundColor Yellow
+Write-Host "IMPORTANT: You must restart your computer to apply the new environment variables," -ForegroundColor Yellow
+Write-Host "initialize Docker's backend, and finalize the WSL installation." -ForegroundColor Yellow
 Write-Host "=================================================" -ForegroundColor Cyan
